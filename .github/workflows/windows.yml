@@ -38,7 +38,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           python scripts/package.py
       - name: Windows paketini sakla
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: sbf-plan-windows
           path: dist/*
@@ -52,7 +52,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: sbf-plan-windows
           path: dist
@@ -68,4 +68,4 @@ jobs:
           $check = Get-Item -LiteralPath "$($zip.FullName).sha256"
           $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip.FullName).Hash
           if ($hash -ne (Get-Content -LiteralPath $check.FullName).Split(' ')[0]) { throw "ZIP özeti eşleşmiyor" }
-          gh release create $tag $zip.FullName $check.FullName --verify-tag --title "SBF Plan $tag" --generate-notes
+          gh release create $tag $zip.FullName $check.FullName --verify-tag --title "SBF Plan $tag" --notes "Windows 10 ve 11 (64 bit) için SBF-Plan paketini indirin. ZIP dosyasını bir klasöre çıkarıp SBF-Plan.exe dosyasını açın. Güncelleme yapıyorsanız önce Veri ve sürüm menüsünden yedek alın ve çalışan uygulamayı kapatın." --generate-notes

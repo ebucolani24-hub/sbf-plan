@@ -6,6 +6,10 @@ Uygulamanın planlama, doğrulama ve veri saklama işlemleri Rust ile yazılmı�
 
 ## Kullanım
 
+[Windows için son sürümü indir](https://github.com/ebucolani24-hub/sbf-plan/releases/latest) · [Derleme ve test sonuçları](https://github.com/ebucolani24-hub/sbf-plan/actions)
+
+Bu özel depoya erişimi olan GitHub hesabıyla oturum açın. Sürüm sayfasında **Windows-x64.zip** ile biten paketi seçin.
+
 Windows paketini bir klasöre çıkarıp `SBF-Plan.exe` dosyasını çalıştırın. İlk açılıştaki 17 ders, görevli isimleri ve sınav tarihleri örnektir. [Kullanım kılavuzu](Kullanim.txt) ve [ders şablonu](templates/Ders-Sablonu.csv) pakete dâhildir.
 
 1. **Örnek veriler** düğmesinden yeni çalışma açın. Salon kapasitelerini teyit edin.
@@ -64,9 +68,9 @@ Konsoldaki yerel bağlantıyı açın. Kaynak dosyaları değiştirdikten sonra 
 
 ## GitHub üzerinden sürüm dağıtımı
 
-Hedef GitHub deposunu belirleyin. Üniversitenin adını taşıyan bir projeyi yayımlamadan önce depoya kimlerin erişeceğini, dosya içeriklerini ve kullanım haklarını gözden geçirin. Bu paket bir açık kaynak lisansı seçmez.
+Proje [ebucolani24-hub/sbf-plan](https://github.com/ebucolani24-hub/sbf-plan) özel deposunda tutulur. Sürüm paketlerine yalnızca depo erişimi bulunan hesaplar ulaşabilir.
 
-1. Kaynakları boş depoya `main` dalıyla gönderin. Yerel Git deposu kullanıyorsanız gerçek hedefi bir kez `origin` olarak tanımlayın. Kaynak ZIP kullanıyorsanız arşiv kökünü Git deposu olarak başlatın.
+1. Depoyu klonlayın ve değişikliklerinizi önce bir geliştirme dalında doğrulayın.
 2. `Cargo.toml` paket sürümü, `Cargo.lock` ve değişiklik kayıtlarını güncel tutun. Ana dalda otomatik testlerin ve Windows paketlemesinin başarılı olduğunu doğrulayın.
 3. Sürüm hazır olduğunda paket sürümüyle aynı etiketi gönderin. İlk sürüm için komutlar aşağıdadır.
 

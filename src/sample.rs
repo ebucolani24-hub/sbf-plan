@@ -28,7 +28,12 @@ pub fn blank() -> Document {
         entries: vec![],
     };
     Document {
-        schema: 1,
+        schema: 2,
+        program_name: "İlk programım".into(),
+        season: Season::Fall,
+        classes: vec![],
+        defaults: Templates::default(),
+        archives: vec![],
         demo: false,
         term: "2026–2027 Güz".into(),
         exam_name: "Yarıyıl sonu".into(),
@@ -48,11 +53,12 @@ pub fn blank() -> Document {
     }
 }
 
-// First launch uses sample data only. All people, course codes,
+// All sample people, course codes,
 // dates and enrolments are illustrative and can be discarded without saving.
 pub fn example() -> Check<Document> {
     let mut d = blank();
     d.demo = true;
+    d.program_name = "Örnek program".into();
     let data = [
         (
             0,
@@ -188,6 +194,8 @@ pub fn example() -> Check<Document> {
             size,
             lesson: 100,
             exam: 60,
+            rules: CourseRules::default(),
+            meta: CourseMeta::default(),
         });
         d.lesson.entries.push(Entry {
             course: id,

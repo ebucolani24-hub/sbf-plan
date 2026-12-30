@@ -56,7 +56,7 @@ function dataRows(){
 function printPlan(){
   const [heads,...rows]=dataRows();
   if(!rows.length)throw Error('Yazdırmak için oturum yok.');
-  const sub=[doc.term,mode==='exam'?doc.exam_name+' · '+fmt(doc.from,true)+' – '+fmt(doc.until,true):'Haftalık ders programı',
+  const sub=[doc.program_name,doc.term,mode==='exam'?doc.exam_name+' · '+fmt(doc.from,true)+' – '+fmt(doc.until,true):'Haftalık ders programı',
     filters.dept!==''?departments[+filters.dept]:'',filters.year?filters.year+'. sınıf':'',
     getRoom(filters.room)?.name,filters.staff,filters.search].filter(Boolean).join(' · ');
   $('#print').innerHTML=`<h2>Erzincan Binali Yıldırım Üniversitesi</h2><h3>Spor Bilimleri Fakültesi · ${names[mode]}</h3>
@@ -84,7 +84,7 @@ function chooseFile(csvFile){
   input.onchange=async()=>{
     const file=input.files[0];if(!file)return;
     try{
-      if(file.size>4*1024*1024)throw Error('Dosya 4 MB sınırını aşıyor.');
+      if(file.size>20*1024*1024)throw Error('Dosya 20 MB sınırını aşıyor.');
       const text=await file.text();
       if(csvFile){
         const rows=parseCsv(text);
@@ -93,8 +93,9 @@ function chooseFile(csvFile){
         if(removeDemo){
           next.courses=[];next.lesson.entries=[];next.exam.entries=[];next.demo=false;
         }
-        const first=nextId(next.courses);
-        next.courses.push(...rows.map((c,i)=>({...c,id:first+i})));
+        const first=nextCourseId(next);
+        const imported=rows.map((c,i)=>({...c,id:first+i,meta:{},rules:{blocked:[],linked:null,relation:'any'}}));
+        next.courses.push(...imported);remember(next,imported);
         const preview=await api('review',{doc:next});
         if(preview.issues.length)throw Error('Ders verisi uyumsuz.');
         confirmAction('Ders listesini onayla',`<p>${rows.length} yeni kayıt eklenecek. ${removeDemo?'Örnek çalışma içindeki dersler ve oturumlar kaldırılacak.':'Mevcut dersler korunacak.'}</p>
@@ -110,17 +111,6 @@ function chooseFile(csvFile){
   input.click();
 }
 function replaceWork(next,title){
-  confirmAction(title,`<p>Yeni içerik <b>${esc(next.term)}</b> dönemine ait ${next.courses.length} ders, ${next.rooms.length} salon ve ${next.exam.entries.length} sınav içeriyor. Mevcut çalışmanın yerini alacak.</p>
+  confirmAction(title,`<p>Yeni içerik <b>${esc(next.term)}</b> dönemine ait ${next.courses.length} ders, ${next.rooms.length} salon ve ${next.exam.entries.length} sınav içeriyor. Tüm programlar ve varsayılan dersler yedekteki verilerle değişecek.</p>
     ${btn('backup','Önce mevcut çalışmayı indir','download')}`,'Çalışmayı aç',async()=>{resetFilters();await save(next);});
-}
-async function newWork(){
-  const next=await api('blank');
-  modal('Yeni çalışma oluştur',`<p>Mevcut dersler, oturumlar ve zaman kısıtları temizlenecek. Dönem ve sınav ayarlarınız korunacak.</p>
-    ${check('rooms','yes',true,'Mevcut salonları ve kapasitelerini koru.')}
-    ${btn('backup','Önce mevcut çalışmayı indir','download')}`,'Yeni çalışma oluştur',async f=>{
-    for(const k of ['term','exam_name','from','until','daily_limit','simultaneous'])next[k]=doc[k];
-    for(const k of ['lesson','exam'])next[k]={...doc[k],entries:[]};
-    if(f.has('rooms'))next.rooms=doc.rooms;
-    resetFilters();await save(next,'Boş çalışma oluşturuldu.');navigate('courses');
-  });
 }

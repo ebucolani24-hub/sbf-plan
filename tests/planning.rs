@@ -268,3 +268,99 @@ fn faculty_scale_independent_pairwise_check() {
         }
     }
 }
+
+#[test]
+fn same_day_rule_is_symmetric_and_respects_exclusions() {
+    let mut d = pair();
+    d.lesson.days = vec![1, 2];
+    d.courses[0].rules = CourseRules {
+        linked: Some(2),
+        blocked: vec![1],
+        relation: Relation::Same,
+    };
+    assert!(solve(&mut d, Mode::Lesson).unwrap().is_empty());
+    assert!(d.lesson.entries.iter().all(|e| e.day == "2"));
+    for reversed in [true, false] {
+        d.lesson.entries = vec![
+            Entry {
+                day: "2".into(),
+                ..entry(1, 1)
+            },
+            entry(2, 2),
+        ];
+        if reversed {
+            d.lesson.entries.reverse();
+        }
+        assert!(validate_schedule(&d).is_err());
+    }
+    d.lesson.entries.clear();
+    assert!(solve(&mut d, Mode::Exam).unwrap().is_empty());
+}
+#[test]
+fn different_day_and_locked_placements() {
+    let mut d = pair();
+    d.lesson.days = vec![1, 2];
+    d.courses[1].rules = CourseRules {
+        linked: Some(1),
+        blocked: vec![],
+        relation: Relation::Different,
+    };
+    d.lesson.entries = vec![entry(2, 2), entry(1, 1)];
+    assert!(validate_schedule(&d).unwrap_err().contains("farklı"));
+    d.lesson.entries.pop();
+    assert!(solve(&mut d, Mode::Lesson).unwrap().is_empty());
+    assert_eq!(
+        d.lesson.entries.iter().find(|e| e.course == 1).unwrap().day,
+        "2"
+    );
+    d.courses[0].rules.blocked = vec![2];
+    assert_eq!(review(&mut d).unwrap().len(), 1);
+}
+#[test]
+fn unassigned_courses_are_saved_but_never_placed() {
+    let mut d = pair();
+    d.courses[0].teacher.clear();
+    d.courses[1].size = 0;
+    validate_schedule(&d).unwrap();
+    for m in [Mode::Lesson, Mode::Exam] {
+        assert_eq!(solve(&mut d, m).unwrap().len(), 2);
+        assert!(d.calendar(m).entries.is_empty());
+    }
+    d.lesson.entries = vec![entry(1, 1)];
+    assert!(validate_schedule(&d).is_err());
+}
+#[test]
+fn legacy_records_and_seasonal_defaults_survive_round_trip() {
+    let mut data = serde_json::to_value(pair()).unwrap();
+    for k in ["classes", "season", "archives", "defaults", "program_name"] {
+        data.as_object_mut().unwrap().remove(k);
+    }
+    for c in data["courses"].as_array_mut().unwrap() {
+        for k in ["rules", "meta"] {
+            c.as_object_mut().unwrap().remove(k);
+        }
+    }
+    data["schema"] = 1.into();
+    data["demo"] = false.into();
+    data["term"] = "2025–2026 Bahar".into();
+    let mut d: Document = serde_json::from_value(data).unwrap();
+    d.upgrade();
+    assert_eq!(d.defaults.spring.len(), 2);
+    assert!(d.defaults.fall.is_empty());
+    let mut a = sample::blank();
+    a.classes.push(ClassDef {
+        department: 1,
+        year: 2,
+        section: "A".into(),
+        label: "İkinci sınıf".into(),
+    });
+    d.archives.push(a);
+    let mut d: Document = serde_json::from_slice(&serde_json::to_vec(&d).unwrap()).unwrap();
+    validate_schedule(&d).unwrap();
+    assert_eq!(d.archives[0].classes[0].section, "A");
+    d.archives[0].archives.push(sample::blank());
+    assert!(validate_schedule(&d).is_err());
+    d.archives.clear();
+    d.defaults.spring[0].rules.linked = Some(500);
+    assert!(validate_schedule(&d).is_err());
+}

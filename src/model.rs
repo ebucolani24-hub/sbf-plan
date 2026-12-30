@@ -29,6 +29,10 @@ impl Mode {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Course {
+    #[serde(default)]
+    pub rules: CourseRules,
+    #[serde(default)]
+    pub meta: CourseMeta,
     pub id: Id,
     pub code: String,
     pub title: String,
@@ -41,7 +45,61 @@ pub struct Course {
     pub lesson: u16,
     pub exam: u16,
 }
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CourseRules {
+    pub blocked: Vec<u8>,
+    pub linked: Option<Id>,
+    pub relation: Relation,
+}
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Relation {
+    #[default]
+    Any,
+    Same,
+    Different,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CourseMeta {
+    pub obs: Option<Id>,
+    pub theory: Option<u8>,
+    pub practice: Option<u8>,
+    pub lab: Option<u8>,
+    pub credit: Option<f64>,
+    pub ects: Option<u8>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Templates {
+    pub fall: Vec<Course>,
+    pub spring: Vec<Course>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClassDef {
+    pub department: u8,
+    pub year: u8,
+    pub section: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Season {
+    #[default]
+    Fall,
+    Spring,
+}
+
 impl Course {
+    pub fn ready(&self) -> bool {
+        self.size > 0 && !self.teacher.trim().is_empty()
+    }
     pub fn duration(&self, mode: Mode) -> u16 {
         if mode == Mode::Lesson {
             self.lesson
@@ -201,6 +259,16 @@ pub struct Block {
 #[serde(deny_unknown_fields)]
 pub struct Document {
     pub schema: u8,
+    #[serde(default)]
+    pub program_name: String,
+    #[serde(default)]
+    pub season: Season,
+    #[serde(default)]
+    pub classes: Vec<ClassDef>,
+    #[serde(default)]
+    pub defaults: Templates,
+    #[serde(default)]
+    pub archives: Vec<Document>,
     pub demo: bool,
     pub term: String,
     pub exam_name: String,
@@ -240,6 +308,29 @@ pub fn day_number(s: &str, mode: Mode) -> Option<u8> {
     }
 }
 impl Document {
+    pub fn upgrade(&mut self) {
+        if self.schema != 1 {
+            return;
+        }
+        self.schema = 2;
+        self.program_name = if self.demo {
+            "Örnek program".into()
+        } else {
+            self.term.clone()
+        };
+        self.season = if normalize(&self.term).contains("bahar") {
+            Season::Spring
+        } else {
+            Season::Fall
+        };
+        if !self.demo {
+            let list = match self.season {
+                Season::Fall => &mut self.defaults.fall,
+                Season::Spring => &mut self.defaults.spring,
+            };
+            *list = self.courses.clone();
+        }
+    }
     pub fn calendar(&self, mode: Mode) -> &Calendar {
         if mode == Mode::Lesson {
             &self.lesson
@@ -270,8 +361,39 @@ impl Document {
         }
     }
     pub fn validate(&self) -> Check<()> {
-        if self.schema != 1 {
+        if self.schema != 2 {
             return Err("Bu yedek sürümü desteklenmiyor.".into());
+        }
+        if !text_ok(&self.program_name, 100, true) || self.archives.len() > 100 {
+            return Err("Program adını kontrol edin. En fazla 100 program saklanabilir.".into());
+        }
+        let mut names = HashSet::from([normalize(&self.program_name)]);
+        for other in &self.archives {
+            if !other.archives.is_empty()
+                || !other.defaults.fall.is_empty()
+                || !other.defaults.spring.is_empty()
+                || !names.insert(normalize(&other.program_name))
+            {
+                return Err(
+                    "Her program için benzersiz bir ad kullanın. İç içe program kaydedilemez."
+                        .into(),
+                );
+            }
+            crate::planner::validate_schedule(other)?;
+        }
+        let mut groups = HashSet::new();
+        if self.classes.len() > 500
+            || self.classes.iter().any(|c| {
+                c.department > 2
+                    || !(1..=4).contains(&c.year)
+                    || !text_ok(&c.section, 30, false)
+                    || !text_ok(&c.label, 90, true)
+                    || !groups.insert((c.department, c.year, normalize(&c.section)))
+            })
+        {
+            return Err(
+                "Sınıf adı girin ve her bölüm, sınıf ve şube için tek bir tanım kullanın.".into(),
+            );
         }
         if !text_ok(&self.term, 90, true) || !text_ok(&self.exam_name, 60, true) {
             return Err("Dönem ve sınav adını kontrol edin.".into());
@@ -330,30 +452,48 @@ impl Document {
                 _ => (),
             }
         }
-        ids.clear();
-        for c in &self.courses {
-            if c.id == 0
-                || !ids.insert(c.id)
-                || !text_ok(&c.code, 32, true)
-                || !text_ok(&c.title, 140, true)
-                || !text_ok(&c.section, 30, false)
-                || !text_ok(&c.teacher, 300, true)
-                || !text_ok(&c.supervisors, 500, false)
-                || c.staff(Mode::Lesson).is_empty()
-                || c.department > 2
-                || !(1..=4).contains(&c.year)
-                || !(1..=5000).contains(&c.size)
-                || (c.lesson == 0 && c.exam == 0)
-                || [c.lesson, c.exam]
-                    .iter()
-                    .any(|v| *v != 0 && !(5..=720).contains(v))
-            {
-                return Err(format!(
-                    "{} dersinin kod, ad, şube, öğretim elemanı, mevcut ve sürelerini kontrol edin.",
-                    c.code.chars().take(32).collect::<String>()
-                ));
-            }
-        }
-        Ok(())
+        validate_courses(&self.defaults.fall)?;
+        validate_courses(&self.defaults.spring)?;
+        validate_courses(&self.courses)
     }
+}
+fn validate_courses(courses: &[Course]) -> Check<()> {
+    if courses.len() > 2000 {
+        return Err("Bir yarıyılda en fazla 2.000 varsayılan ders saklayabilirsiniz.".into());
+    }
+    let mut ids = HashSet::new();
+    for c in courses {
+        let r = &c.rules;
+        if !unique(&r.blocked)
+            || r.blocked.iter().any(|d| !(1..=7).contains(d))
+            || (r.linked.is_none() && r.relation != Relation::Any)
+            || r.linked
+                .is_some_and(|id| id == c.id || !courses.iter().any(|t| t.id == id))
+        {
+            return Err("Bağlantılı ders ve yasak gün seçimlerini kontrol edin.".into());
+        }
+        if c.id == 0
+            || !ids.insert(c.id)
+            || !text_ok(&c.code, 32, true)
+            || !text_ok(&c.title, 140, true)
+            || !text_ok(&c.section, 30, false)
+            || !text_ok(&c.teacher, 300, false)
+            || !text_ok(&c.supervisors, 500, false)
+            || (!c.teacher.trim().is_empty() && c.staff(Mode::Lesson).is_empty())
+            || c.meta.credit.is_some_and(|n| !(0.0..=100.0).contains(&n))
+            || c.department > 2
+            || !(1..=4).contains(&c.year)
+            || c.size > 5000
+            || (c.lesson == 0 && c.exam == 0)
+            || [c.lesson, c.exam]
+                .iter()
+                .any(|v| *v != 0 && !(5..=720).contains(v))
+        {
+            return Err(format!(
+                "{} dersinin kod, ad, şube, öğretim elemanı, mevcut ve sürelerini kontrol edin.",
+                c.code.chars().take(32).collect::<String>()
+            ));
+        }
+    }
+    Ok(())
 }

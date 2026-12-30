@@ -1,16 +1,16 @@
 function render(){
   const nav=(id,symbol,n='')=>btn('nav',names[id]+(n!==''?`<span class="count">${n}</span>`:''),symbol,page===id?'active':'',id);
-  $('#nav').innerHTML=`<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M1 32 18 5h7L8 32zm11 0 15-24 4 7-11 17zm12 0 9-14 7 14z" fill="#91efc2"/></svg><div><strong>SBF Plan</strong><small>Spor Bilimleri Fakültesi</small></div></div>
-    <div class="nav-title">PLANLAMA</div>${nav('lesson','calendar')}${nav('exam','exam')}
-    <div class="nav-title">TANIMLAR</div>${nav('courses','book',doc.courses.length)}${nav('rooms','room',doc.rooms.length)}${nav('rules','sliders')}
-    <div class="foot">${nav('data','data')}${btn('help','Kullanım kılavuzu','help')}<div class="campus">${icon('school')}<div><b>Erzincan Binali Yıldırım</b>Üniversitesi</div></div></div>`;
+  $('#nav').innerHTML=`<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M1 32 18 5h7L8 32zm11 0 15-24 4 7-11 17zm12 0 9-14 7 14z" fill="#91efc2"/></svg><div><strong>EBYU Ders Programı ve Sınav Tarih</strong><small>Spor Bilimleri Fakültesi</small></div></div>
+    <div class="nav-title">PLANLAMA</div>${nav('programs','folder')}${nav('lesson','calendar')}${nav('exam','exam')}
+    <div class="nav-title">TANIMLAR</div>${nav('catalog','cap')}${nav('defaults','copy')}${nav('courses','book',doc.courses.length)}${nav('rooms','room',doc.rooms.length)}${nav('rules','sliders')}
+    <div class="foot">${nav('data','data')}${nav('updates','download',updateState.status==='new'?'Yeni':'')}${btn('help','Kullanım kılavuzu','help')}<div class="campus">${icon('school')}<div><b>Erzincan Binali Yıldırım</b>Üniversitesi</div></div></div>`;
   $('#header').innerHTML=`<div class="row">${btn('menu','','menu','flat','','Menü').replace('type=', 'id="menu" type=')}
-    ${btn('term',esc(doc.term)+icon('down'),'calendar','flat term')}
+    ${btn('nav',esc(doc.program_name),'folder','flat program-link','programs')}${btn('term',esc(doc.term)+icon('down'),'calendar','flat term')}
     ${doc.demo?btn('new','Örnek veriler','','demo','','Kendi çalışma alanınızı oluşturun'):''}</div>
     <div class="row"><span class="row local">${icon('check')} ${doc.demo?'Örnek çalışma':'Yerel kayıt'}</span>
     ${btn('export','<span class="wide-text">Dışa aktar</span>','download','small','','Dışa aktar')}</div>`;
-  $('#main').innerHTML=({courses:courseView,rooms:roomView,rules:rulesView,data:dataView}[page]||planView)();
-  document.title=names[page]+' · SBF Plan';
+  $('#main').innerHTML=({courses:courseView,rooms:roomView,rules:rulesView,data:dataView,programs:programsView,catalog:catalogView,defaults:catalogView,updates:updateView}[page]||planView)();
+  document.title=names[page]+' · EBYU Ders Programı ve Sınav Tarih';
 }
 const heading=(sub,actions='')=>`<div class="headline spread"><div><h1>${names[page]}</h1>${sub}</div><div class="actions">${actions}</div></div>`;
 const empty=(title,detail,action='')=>`<div class="empty">${icon('calendar')}<h2>${title}</h2><p>${detail}</p>${action}</div>`;
@@ -44,7 +44,7 @@ function planView(){
   let banner=missing?`<div class="warning before">${icon('info')}<p>${missing} ${exam?'sınav':'ders'} henüz yerleşmedi. Elle saat seçebilir veya otomatik planlayabilirsiniz.</p>${btn('missing','Kayıtları gör','right')}</div>`:'';
   if(exam&&doc.simultaneous)banner+=`<div class="notice before">${icon('check')}Dersler devam ediyor. İki program birlikte kontrol ediliyor.</div>`;
   let body;
-  if(!all)body=empty('Henüz kayıt yok','Dersleri elle ekleyin veya ders listesini CSV dosyasından alın.',btn('course','Ders ekle','add','primary')+btn('import-csv','CSV içe aktar','upload'));
+  if(!all)body=empty('Henüz kayıt yok','Bilgi paketinden veya varsayılan derslerinizden seçim yapın.',btn('nav','Ders bilgi paketi','book','primary','catalog')+btn('nav','Varsayılan dersler','copy','','defaults'));
   else if(!n)body=empty('Takvim hazır','Plan oluşturduğunuzda sonuçlar burada görünecek.',btn('solve','Otomatik planla','wand','primary'));
   else if(!entries.length)body=empty('Eşleşen kayıt yok','Bölüm, sınıf ve diğer filtreleri gözden geçirin.',btn('reset','Filtreleri temizle'));
   else body=view==='week'?calendar(entries):eventList(entries);
@@ -112,10 +112,10 @@ function eventList(entries){
 }
 function courseView(){
   const rows=doc.courses.filter(c=>matches(c)).map(c=>[
-    `<strong>${esc(c.title)}</strong><small>${esc(c.code)}</small>`,tag(c),esc(c.teacher),c.size,c.lesson?c.lesson+' dk':'—',c.exam?c.exam+' dk':'—',
+    `<strong>${esc(c.title)}</strong><small>${esc(c.code)} · T/U/L · ${summaryHours(c.meta)} · ${c.meta?.credit??'–'} kredi · ${c.meta?.ects??'–'} AKTS</small>${ruleText(c,doc.courses)}`,tag(c),esc(c.teacher)||'<small>Eksik</small>',c.size||'—',c.lesson?c.lesson+' dk':'—',c.exam?c.exam+' dk':'—',
     btn('course','','edit','flat',c.id,'Düzenle')+btn('copy','','copy','flat',c.id,'Dersi çoğalt')+btn('del-course','','trash','flat danger',c.id,'Sil')
   ]);
-  return heading('<p>Ders ve sınav süreleri dakika cinsindendir.</p>',btn('import-csv','CSV içe aktar','upload')+btn('course','Ders ekle','add','primary'))+
+  return heading('<p>Eksik mevcudu ve öğretim elemanını düzenleyerek planlamayı başlatın.</p>',btn('nav','Bilgi paketi','book','','catalog')+btn('import-csv','CSV içe aktar','upload')+btn('course','Ders ekle','add','primary'))+
     `<section class="card">${toolbar(false)}${rows.length?table(['Ders / Kod','Grup','Öğretim elemanı','Mevcut','Ders','Sınav',''],rows):empty('Ders bulunamadı','Listeyi kontrol edin veya yeni ders ekleyin.',btn('course','Ders ekle','add'))}</section>`;
 }
 function roomView(){
@@ -147,12 +147,11 @@ function rulesView(){
     ${blocks.length?table(['Program','Gün','Saat','Kapsam','Açıklama',''],blocks):'<p class="pad muted">Tatil, salon bakım saati veya öğretim elemanının uygun olmadığı günleri buraya ekleyin.</p>'}</section></div>`;
 }
 function dataView(){
-  const link=repo&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)?`<a class="button" target="_blank" rel="noopener noreferrer" href="https://github.com/${repo}/releases/latest">${icon('download')}GitHub’da son sürüm</a>`:'<p class="muted">Bu yerel derleme henüz bir GitHub deposuna bağlı değil.</p>';
   return heading('<p>Çalışma dosyaları bu bilgisayarda tutulur.</p>')+`<div class="rule">
-    <section class="card pad"><h3>${icon('data')} Yedekleme</h3><p>Dersler, sınavlar, salonlar, kısıtlar ve tüm yerleşimler tek JSON dosyasına kaydedilir.</p>
+    <section class="card pad"><h3>${icon('data')} Yedekleme</h3><p>Tüm programlar, sınıflar, varsayılan dersler, salonlar ve yerleşimler tek JSON dosyasına kaydedilir.</p>
     <div class="actions">${btn('backup','Yedek indir','download','primary')}${btn('restore','Yedekten aç','upload')}</div>${backup?btn('undo','Önceki kayda dön','left','small'):''}</section>
     <section class="card pad"><h3>${icon('folder')} Çalışma alanı</h3><p>${esc(doc.term)} · ${doc.courses.length} ders · ${doc.rooms.length} salon</p><p>Yeni çalışma başlatırken mevcut salonları koruyabilirsiniz. Önce yedek almanız önerilir.</p>
     <div class="actions">${btn('new','Yeni çalışma','add')}${!doc.demo?btn('example','Örneği aç','book'):''}</div></section>
-    <section class="card pad"><h3>${icon('download')} SBF Plan · v${esc(version)}</h3><p>Sürüm değişiminde program dosyası yenilenir. Veriler kullanıcı klasöründe ayrı tutulur.</p>${link}${btn('updates','Güncellemeleri denetle','download','small')}</section>
+    <section class="card pad"><h3>${icon('download')} EBYU · v${esc(version)}</h3><p>Sürüm değişiminde program dosyası yenilenir. Veriler kullanıcı klasöründe ayrı tutulur.</p>${btn('updates','Güncellemeleri denetle','download','small')}</section>
     <section class="card pad"><h3>${icon('info')} Planlama kapsamı</h3><p>${doc.simultaneous?'Dersler ve sınavlar birlikte denetleniyor.':'Sınav döneminde haftalık derslere ara verildiği varsayılıyor.'} Şubesi boş dersler sınıfın tamamını kapsar.</p><div class="actions">${btn('help','Kullanım kılavuzu','help','small')}${btn('shutdown','Uygulamayı kapat','close','small')}</div></section></div>`;
 }

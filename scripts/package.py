@@ -24,10 +24,19 @@ def package(destination):
     if blob[:2] != b"MZ" or blob[offset:offset+6] != b"PE\x00\x00\x64\x86":
         raise ValueError("Expected a 64-bit Windows executable")
     destination.mkdir(exist_ok=True, parents=True)
+    history = (ROOT / "CHANGELOG.md").read_text(encoding="utf8")
+    sections = history.split("\n## ")[1:]
+    changes = next(part.split("\n", 1)[1].strip() for part in sections if part.startswith(version + " "))
+    (destination / "notlar.md").write_text(
+        "Windows 10/11 x64 · ZIP dosyasını çıkarıp SBF-Plan.exe dosyasını açın.\n\n" + changes + "\n",
+        encoding="utf8")
     output = destination / f"SBF-Plan-{version}-Windows-x64.zip"
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         archive.writestr("SBF-Plan.exe", blob)
         archive.write(ROOT / "Kullanim.txt", "Kullanim.txt")
+        archive.write(ROOT / "data" / "README.md", "Ders-kaynaklari.md")
+        license_path = max((exe.parent / "build").rglob("WebView2-LICENSE.txt"), key=lambda p: p.stat().st_mtime)
+        archive.write(license_path, "Lisanslar/WebView2-LICENSE.txt")
         archive.write(ROOT / "templates" / "Ders-Sablonu.csv", "Ders-Sablonu.csv")
         for dep in metadata["packages"]:
             if not dep["source"]:

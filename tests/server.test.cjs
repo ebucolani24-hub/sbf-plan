@@ -48,7 +48,13 @@ test('Windows application saves, validates, backs up and reopens offline', {time
         assert.equal(again.exitCode,0,'Second launch should reuse the existing session');
         await request('state',null,403,{'X-Sbf-Token':'wrong'});
         await request('state',null,403,{'Origin':'https://example.org'});
-        const {doc,revision}=await request('state');
+        const {doc:initial,revision}=await request('state');
+        assert.equal(initial.demo,false);
+        assert.equal(initial.schema,2);
+        const rows=await request('catalog');
+        assert.equal(rows.filter(r=>!r.group).length,541);
+        assert.equal(new Set(rows.map(r=>r.department+'-'+r.semester)).size,24);
+        const doc=await request('example');
         assert.ok(doc.demo);
         const blank=await request('blank');
         assert.equal(blank.courses.length,0);

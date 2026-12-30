@@ -24,11 +24,18 @@ impl Storage {
         let file = dir.join("program.json");
         let doc = if file.try_exists().map_err(|e| e.to_string())? {
             let bytes = fs::read(&file).map_err(|e| e.to_string())?;
-            let data: Document = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+            let mut data: Document = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+            if data.schema == 1 {
+                let backup = dir.join("surum-0.1.json");
+                if !backup.exists() {
+                    persist(backup, &bytes).map_err(|e| e.to_string())?;
+                }
+                data.upgrade();
+            }
             planner::validate_schedule(&data)?;
             data
         } else {
-            sample::example()?
+            sample::blank()
         };
         Ok(Self {
             dir,
@@ -44,6 +51,12 @@ impl Storage {
         }
         planner::validate_schedule(&doc)?;
         let bytes = serde_json::to_vec_pretty(&doc).map_err(|e| e.to_string())?;
+        if bytes.len() > 19 * 1024 * 1024 {
+            return Err(
+                "Kayıt boyutu sınırına ulaşıldı. Yedek alın ve kullanılmayan programları kaldırın."
+                    .into(),
+            );
+        }
         let prev = serde_json::to_vec_pretty(&self.doc).map_err(|e| e.to_string())?;
         persist(self.dir.join("onceki.json"), &prev)
             .map_err(|e| format!("Önceki kayıt korunamadı. {e}"))?;
@@ -56,7 +69,8 @@ impl Storage {
     pub fn previous(&self) -> Check<Document> {
         let bytes = fs::read(self.dir.join("onceki.json"))
             .map_err(|_| "Önceki kayıt bulunamadı.".to_string())?;
-        let doc = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        let mut doc: Document = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+        doc.upgrade();
         planner::validate_schedule(&doc)?;
         Ok(doc)
     }

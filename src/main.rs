@@ -1,4 +1,5 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod desktop;
 mod platform;
 mod storage;
 use sbf_plan::{model::*, planner, sample};
@@ -13,30 +14,9 @@ use std::{
 use storage::Storage;
 use tiny_http::{Header, Method, Request, Response, Server};
 
-const MAX_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_BYTES: u64 = 20 * 1024 * 1024;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-fn browser_url(url: &str) -> io::Result<()> {
-    let valid = url
-        .strip_prefix("http://127.0.0.1:")
-        .and_then(|x| x.split_once("/#"))
-        .is_some_and(|(port, key)| {
-            port.parse::<u16>().is_ok()
-                && key.len() == 64
-                && key.bytes().all(|c| c.is_ascii_hexdigit())
-        });
-    if !valid {
-        return Err(io::Error::other(
-            "Uygulama başlatılıyor. Birkaç saniye sonra yeniden deneyin.",
-        ));
-    }
-    if !platform::open(url) {
-        return Err(io::Error::other(format!(
-            "Tarayıcı açılamadı. Bu adresi açın\n{url}"
-        )));
-    }
-    Ok(())
-}
 fn respond(req: Request, status: u16, mime: &str, data: impl AsRef<[u8]>) {
     let mut res = Response::from_data(data.as_ref()).with_status_code(status);
     for (key, val) in [
@@ -47,7 +27,7 @@ fn respond(req: Request, status: u16, mime: &str, data: impl AsRef<[u8]>) {
         ("X-Frame-Options", "DENY"),
         (
             "Content-Security-Policy",
-            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         ),
     ] {
         res.add_header(Header::from_bytes(key, val).unwrap());
@@ -77,8 +57,10 @@ fn api(req: &mut Request, db: &mut Storage) -> Check<Value> {
         return match req.url() {
             "/api/state" => Ok(
                 json!({"doc":db.doc,"revision":db.revision,"version":VERSION,
-                "repo":option_env!("SBF_REPOSITORY"),"backup":db.dir.join("onceki.json").is_file()}),
+                "backup":db.dir.join("onceki.json").is_file()}),
             ),
+            "/api/catalog" => serde_json::from_str(include_str!("../data/curriculum.json"))
+                .map_err(|e| e.to_string()),
             "/api/ping" => Ok(json!(true)),
             "/api/blank" => Ok(json!(sample::blank())),
             "/api/previous" => Ok(json!(db.previous()?)),
@@ -95,13 +77,14 @@ fn api(req: &mut Request, db: &mut Storage) -> Check<Value> {
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
     if bytes.len() as u64 > MAX_BYTES {
-        return Err("Veri boyutu 4 MB'ı aşıyor.".into());
+        return Err("Veri boyutu 20 MB'ı aşıyor.".into());
     }
     let Command {
         mut doc,
         revision,
         mode,
     } = serde_json::from_slice(&bytes).map_err(|e| format!("Kayıt biçimi geçersiz. {e}"))?;
+    doc.upgrade();
     match req.url() {
         "/api/review" => {
             let issues = planner::review(&mut doc)?;
@@ -145,7 +128,18 @@ fn run(no_open: bool) -> io::Result<()> {
                 println!("{url}");
                 return Ok(());
             }
-            return browser_url(&url);
+            if !url.starts_with("http://127.0.0.1:")
+                || std::fs::read_to_string(dir.join("pencere.txt"))
+                    .unwrap_or_default()
+                    .trim()
+                    != VERSION
+            {
+                return Err(io::Error::other(
+                    "Önce çalışan eski sürümü kapatın, ardından uygulamayı açın.",
+                ));
+            }
+            std::fs::write(dir.join("one-getir"), "")?;
+            return Ok(());
         }
         Err(std::fs::TryLockError::Error(e)) => return Err(e),
     }
@@ -166,15 +160,22 @@ fn run(no_open: bool) -> io::Result<()> {
     let url = format!("http://{host}/#{key}");
     let address = dir.join("adres.txt");
     std::fs::write(&address, &url)?;
+    let mut desktop = None;
     if no_open {
         println!("{url}");
         io::stdout().flush()?;
     } else {
-        browser_url(&url)?;
+        std::fs::write(dir.join("pencere.txt"), VERSION)?;
+        desktop = Some(desktop::launch(&dir)?);
     }
     let mut last = Instant::now();
-    while last.elapsed() < Duration::from_secs(300) {
-        let Some(mut req) = server.recv_timeout(Duration::from_secs(3))? else {
+    while desktop.is_some() || last.elapsed() < Duration::from_secs(300) {
+        if let Some(child) = desktop.as_mut()
+            && child.try_wait()?.is_some()
+        {
+            break;
+        }
+        let Some(mut req) = server.recv_timeout(Duration::from_millis(350))? else {
             continue;
         };
         let header = |name: &str| {
@@ -222,6 +223,12 @@ fn run(no_open: bool) -> io::Result<()> {
                         "\n",
                         include_str!("../ui/files.js"),
                         "\n",
+                        include_str!("../ui/workspace.js"),
+                        "\n",
+                        include_str!("../ui/catalog.js"),
+                        "\n",
+                        include_str!("../ui/updates.js"),
+                        "\n",
                         include_str!("../ui/app.js")
                     ),
                 ),
@@ -239,6 +246,9 @@ fn run(no_open: bool) -> io::Result<()> {
         }
     }
     let _ = std::fs::remove_file(address);
+    if !no_open {
+        let _ = std::fs::remove_file(dir.join("pencere.txt"));
+    }
     Ok(())
 }
 fn main() {

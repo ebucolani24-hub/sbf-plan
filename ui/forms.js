@@ -2,28 +2,57 @@ const deptOptions=departments.map((s,i)=>[i,s]);
 const years=[1,2,3,4].map(i=>[i,i+'. sınıf']);
 const staffList=()=>`<datalist id="staff-list">${staffNames().map(s=>option(s,s)).join('')}</datalist>`;
 const dataText=(f,k)=>String(f.get(k)||'').trim();
-function courseForm(id,copy=false){
-  const c=getCourse(id)||{department:+filters.dept,year:+filters.year||1,section:'',size:40,lesson:100,exam:60};
-  const edit=id&&!copy;
-  modal(edit?'Dersi düzenle':copy?'Dersi çoğalt':'Ders ekle',`<div class="grid">
+function courseForm(id,copy=false,seed=null,template=false){
+  const source=template?doc.defaults[book.season]:doc.courses;
+  const c=source.find(r=>r.id===+id)||seed||{department:+filters.dept,year:+filters.year||1,section:'',size:0,lesson:100,exam:60};
+  const edit=id&&!copy,meta=c.meta||{},rules=c.rules||{};
+  const stat=(name,label)=>field(label,input(name,meta[name],'number','min="0" max="100" '+(name==='credit'?'step="0.5"':'step="1"')));
+  const options=source.filter(t=>!edit||t.id!==+id).map(t=>[t.id,label(t)]);
+  const classes=doc.classes.map((g,i)=>[i,classText(g)]);
+  const title=template?'Varsayılan dersi düzenle':edit?'Dersi düzenle':copy?'Dersi çoğalt':'Ders ekle';
+  modal(title,`<div class="grid">
     ${field('Ders kodu',input('code',c.code,'text','required maxlength="32" placeholder="SY101"'))}
     ${field('Ders adı',input('title',c.title,'text','required maxlength="140"'))}
+    ${classes.length&&!template?field('Tanımlı sınıf',pick('classRef',[['','Elle tanımla'],...classes],copy?'':formClass(doc.classes,c)),'full'):''}
     ${field('Bölüm',pick('department',deptOptions,c.department))}
     ${field('Sınıf',pick('year',years,c.year))}
     ${field('Şube',input('section',copy?'':c.section,'text','maxlength="30" placeholder="Tüm sınıf için boş bırakın"'))}
-    ${field('Öğrenci sayısı',number('size',c.size,1))}
-    ${field('Öğretim elemanı',input('teacher',c.teacher,'text','required list="staff-list" maxlength="300"'))}
+    ${field('Öğrenci sayısı',input('size',c.size||'','number','min="1" max="5000" placeholder="Beklemede"'))}
+    ${field('Öğretim elemanı',input('teacher',c.teacher,'text','list="staff-list" maxlength="300" placeholder="Daha sonra girilebilir"'))}
     ${field('Sınav gözetmenleri',input('supervisors',c.supervisors,'text','list="staff-list" maxlength="500" placeholder="İsteğe bağlı"'))}
     ${field('Haftalık ders süresi (dk)',number('lesson',c.lesson,0,720))}
     ${field('Sınav süresi (dk)',number('exam',c.exam,0,720))}
-  </div>${staffList()}<p class="muted">Birden çok kişiyi noktalı virgülle ayırın. Her kişi için aynı yazımı kullanın. İlgili programa girmeyecek oturumun süresini 0 yapın.</p>`,edit?'Kaydet':'Dersi ekle',async f=>{
-    const next=structuredClone(doc),item={id:edit?+id:nextId(doc.courses)};
+    <div class="full meta-fields">${stat('theory','Teori')}${stat('practice','Uygulama')}${stat('lab','Laboratuvar')}${stat('credit','Kredi')}${stat('ects','AKTS')}</div>
+    <h3 class="full">Haftalık yerleşim kuralları</h3>
+    ${field('Bağlantılı ders',pick('linked',[['','Bağlantı yok'],...options],rules.linked??''))}
+    ${field('Gün ilişkisi',pick('relation',[['any','Kısıtlama yok'],['same','Aynı gün olmalı'],['different','Farklı günlerde olmalı']],rules.relation||'any'))}
+    <div class="full"><strong>Dersin konulmayacağı günler</strong><div class="tags">${days.slice(1).map((s,i)=>check('blocked',i+1,rules.blocked?.includes(i+1),s)).join('')}</div></div>
+    </div>${staffList()}
+    ${meta.practice===24?'<p class="warning">24 saatlik uygulamayı birden fazla bloğa bölün. Her ek blok için sınav süresini 0 yapın.</p>':''}
+    <p>Öğretim elemanı ve mevcut girildiğinde planlama yapılır. Birden çok kişiyi noktalı virgülle ayırın. Oturumu devre dışı bırakmak için süresini 0 yapın.</p>
+    ${template?'<p>Yalnızca varsayılan kayıt güncellenir. Mevcut programlar korunur.</p>':doc.demo?'<p>Örnek programdaki değişiklikler varsayılanlara alınmaz.</p>':check('remember',1,true,seasonTitle(doc.season)+' varsayılan ders programına da kaydet')}`,edit?'Kaydet':'Dersi ekle',async f=>{
+    const next=structuredClone(doc),item={id:edit?+id:nextCourseId(doc)};
     for(const key of ['code','title','section','teacher','supervisors'])item[key]=dataText(f,key);
     for(const key of ['department','year','size','lesson','exam'])item[key]=+f.get(key);
-    if(edit)next.courses[next.courses.findIndex(x=>x.id===+id)]=item;
-    else next.courses.push(item);
-    await review(next,edit?'Ders güncellendi.':'Ders eklendi. Saat seçmek için yerleşmeyen kayıtları açın.');
+    item.meta={obs:meta.obs??null};
+    for(const key of ['theory','practice','lab','credit','ects'])item.meta[key]=dataText(f,key)===''?null:+f.get(key);
+    const linked=+f.get('linked')||null;
+    item.rules={linked,relation:linked?f.get('relation'):'any',blocked:f.getAll('blocked').map(Number)};
+    const list=template?next.defaults[book.season]:next.courses;
+    if(edit)list[list.findIndex(x=>x.id===+id)]=item;else list.push(item);
+    if(f.has('remember'))remember(next,[item]);
+    await review(next,edit?'Ders güncellendi.':'Ders kaydedildi.');
   },'',true);
+  const controls=dialog.querySelector('form').elements;
+  if(controls.classRef){
+    controls.classRef.onchange=()=>{
+      const g=doc.classes[controls.classRef.value];
+      if(g)for(const key of ['department','year','section'])controls[key].value=g[key];
+    };
+    for(const key of ['department','year','section'])controls[key].onchange=()=>controls.classRef.value='';
+  }
+  controls.linked.onchange=()=>{controls.relation.disabled=!controls.linked.value;};
+  controls.linked.onchange();
 }
 function roomForm(id){
   const r=getRoom(id)||{lesson:48,exam:24};
@@ -43,7 +72,8 @@ function removeItem(type,id){
   if(type==='course'){
     const c=getCourse(id);
     msg=`<b>${esc(c.title)}</b> ders kaydı ve ona bağlı tüm ders ve sınav oturumları kaldırılacak.`;
-    next.courses=next.courses.filter(c=>c.id!==+id);
+    next.courses=next.courses.filter(c=>c.id!==+id);unlink(next.courses,id);
+    msg+=' Varsayılan ders kaydı korunur.';
     for(const m of ['lesson','exam'])next[m].entries=next[m].entries.filter(e=>e.course!==+id);
   }else if(type==='room'){
     msg=`<b>${esc(getRoom(id).name)}</b> salonu ve bu salona ait zaman kısıtları kaldırılacak.`;
@@ -54,15 +84,18 @@ function removeItem(type,id){
 }
 function termForm(){
   modal('Dönem ve sınav tarihleri',`<div class="grid">
-    ${field('Akademik dönem',input('term',doc.term,'text','maxlength="90" required'))}
+    ${field('Eğitim yılı',input('term',doc.term.replace(/\s*(Güz|Bahar)\s*$/iu,''),'text','maxlength="80" required'))}
+    ${field('Yarıyıl',pick('season',seasons,doc.season))}
     ${field('Sınav adı',input('exam_name',doc.exam_name,'text','maxlength="60" required'))}
     ${field('İlk sınav günü',input('from',doc.from,'date'))}
     ${field('Son sınav günü',input('until',doc.until,'date'))}
     ${field('Grup başına günlük en fazla sınav',number('daily_limit',doc.daily_limit,1,20),'full')}
     </div>${check('simultaneous','1',doc.simultaneous,'Sınav tarihlerinde haftalık dersler devam ediyor.')}
-    <p>Seçildiğinde ders ve sınav programları birlikte denetlenir. Hafta sonlarını ve başlangıç saatlerini Takvim ve kurallar bölümünden değiştirebilirsiniz.</p>`,'Kaydet',f=>{
+    <p>Seçildiğinde ders ve sınav programları birlikte denetlenir. Yarıyıl değişirse dersler yeni yarıyılın varsayılan listesine de eklenir. Ayrı ders listeleri için yeni program açın.</p>`,'Kaydet',f=>{
     const next=structuredClone(doc);
     for(const key of ['term','exam_name','from','until'])next[key]=dataText(f,key);
+    next.season=f.get('season');next.term+=' '+seasonTitle(next.season);
+    if(next.season!==doc.season)remember(next,next.courses);
     next.daily_limit=+f.get('daily_limit'); next.simultaneous=f.has('simultaneous');offset=0;
     return review(next);
   });
@@ -119,12 +152,13 @@ function filterForm(){
 }
 function placementForm(id){
   const c=getCourse(id),cfg=doc[mode],e=cfg.entries.find(x=>x.course===c.id);
+  if(!c.size||!c.teacher)return courseForm(id);
   const rooms=doc.rooms.filter(r=>r[mode]>0);
   const roomList=rooms.map(r=>[r.id,r.name+' · '+r[mode]+' kişi']);
   modal(mode==='lesson'?'Ders oturumu':'Sınav oturumu',`<div class="stack">
     <div><h3>${esc(c.title)}</h3><p>${esc(c.code)} · ${departments[c.department]} · ${esc(group(c))}</p>
       <p>${esc(c.teacher)} · ${c.size} öğrenci · ${c[mode]} dk</p></div>
-    <div class="grid">${field('Gün / Tarih',pick('day',dayKeys(mode).map(k=>[k,dateLabel(k,mode)]),e?.day))}
+    <div class="grid">${field('Gün / Tarih',pick('day',dayKeys(mode).filter(k=>mode!=='lesson'||!c.rules?.blocked?.includes(+k)).map(k=>[k,dateLabel(k,mode)]),e?.day))}
     ${field('Başlangıç',pick('start',cfg.starts.map(s=>[s,time(s)]),e?.start))}</div>
     ${mode==='lesson'?field('Salon',pick('rooms',roomList,e?.rooms[0],'required')):
       `<div class="grid">${roomList.map(([id,name])=>check('rooms',id,e?.rooms.includes(id),name)).join('')}</div><small id="capacity"></small>`}

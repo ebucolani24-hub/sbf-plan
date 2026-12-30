@@ -1,98 +1,63 @@
-# SBF Plan
+# EBYU Ders Programı ve Sınav Tarih
 
-Erzincan Binali Yıldırım Üniversitesi Spor Bilimleri Fakültesi için geliştirilen Windows uygulaması. Spor Yöneticiliği, Antrenörlük Eğitimi ve Beden Eğitimi ve Spor bölümlerinin haftalık dersleri ile tarihli sınavlarını planlar.
+Erzincan Binali Yıldırım Üniversitesi Spor Bilimleri Fakültesi için Windows masaüstü uygulaması. Spor Yöneticiliği, Antrenörlük Eğitimi ve Beden Eğitimi ve Spor bölümlerinin haftalık dersleri ile tarihli sınavlarını aynı salon ve personel takviminde planlar.
 
-Uygulamanın planlama, doğrulama ve veri saklama işlemleri Rust ile yazılmıştır. Tarayıcı arayüzü çalıştırılabilir dosyaya gömülüdür. Yerel sunucu yalnızca aynı bilgisayarda dinler. Ders ve sınav planlama çevrimdışı çalışır.
+[Windows sürümünü indir](https://github.com/ebucolani24-hub/sbf-plan/releases/latest) · [Kullanım kılavuzu](Kullanim.txt) · [Ders kaynakları](data/README.md) · [Değişiklikler](CHANGELOG.md) · [Test ve derleme sonuçları](https://github.com/ebucolani24-hub/sbf-plan/actions)
 
-## Kullanım
+## İlk açılış
 
-[Windows için son sürümü indir](https://github.com/ebucolani24-hub/sbf-plan/releases/latest) · [Derleme ve test sonuçları](https://github.com/ebucolani24-hub/sbf-plan/actions)
+Windows 10 veya 11 x64 üzerinde son sürümdeki **Windows-x64.zip** paketini yazılabilir bir klasöre çıkarın. **SBF-Plan.exe** dosyasını açın. GitHub hesabı gerekmez. Windows penceresi Microsoft Edge WebView2 Runtime ve .NET Framework 4.8 kullanır. [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) yüklü olmalıdır.
 
-Bu özel depoya erişimi olan GitHub hesabıyla oturum açın. Sürüm sayfasında **Windows-x64.zip** ile biten paketi seçin.
+0.1.0 sürümünden geçişte önce eski uygulamadan JSON yedeği alın. **Veri ve sürüm → Uygulamayı kapat** seçeneğiyle eski uygulamayı kapatıp yeni paketi açın. Aynı Windows hesabındaki önceki dosya korunur ve yeni veri biçimiyle okunur.
 
-Windows paketini bir klasöre çıkarıp `SBF-Plan.exe` dosyasını çalıştırın. İlk açılıştaki 17 ders, görevli isimleri ve sınav tarihleri örnektir. [Kullanım kılavuzu](Kullanim.txt) ve [ders şablonu](templates/Ders-Sablonu.csv) pakete dâhildir.
+## Planlama
 
-1. **Örnek veriler** düğmesinden yeni çalışma açın. Salon kapasitelerini teyit edin.
-2. Dersleri elle veya UTF-8 CSV ile tanımlayın. Haftalık ders bloklarının ve sınavların süreleri dakikadır.
-3. **Takvim ve kurallar** bölümünde günleri, saatleri, sınav tarihlerini, tatilleri ve kişi veya salon kısıtlarını belirleyin.
-4. Kesinleşmiş oturumları elle yerleştirip sabitleyin. Her programda **Otomatik planla** ile öneriyi inceleyin. Sonucu onayladıktan sonra yerleşmeyen kayıtları kontrol edin.
-5. Bölüm, sınıf, kişi veya salona göre filtrelenmiş CSV çıktısı alın veya tarayıcıdan PDF yazdırın. Her sınav dönemi için ayrı JSON yedeği saklayın.
+1. **Programlar ve sınıflar** bölümünde isim, eğitim yılı, yarıyıl ve sınıf tanımlayın. Aynı salonları kullanan bölümleri birlikte denetlemek için aynı programa ekleyin. Ayrı programlar bağımsız planlardır.
+2. **Ders bilgi paketi** üzerinden bölüm, yarıyıl ve sınıfı seçin. Zorunlu dersleri topluca, açılan seçmelileri ayrı ayrı ekleyin. Dersleri elle veya [CSV şablonuyla](templates/Ders-Sablonu.csv) da girebilirsiniz.
+3. **Dersler** bölümünde öğretim elemanını, mevcudu, ders ve sınav sürelerini tamamlayın. Bağlantılı dersler için aynı gün veya farklı gün koşulu koyabilir, günleri kapatabilirsiniz. **Varsayılan ders programı** kayıtları bölüm ve yarıyıla göre tekrar kullanılabilir.
+4. **Salonlar** ve **Takvim ve kurallar** bölümlerindeki kapasiteleri, saatleri, sınav tarihlerini, tatilleri ve görevli kısıtlarını kontrol edin. Dersler sınav günlerinde de sürüyorsa dönem ayarındaki seçeneği işaretleyin.
+5. Önce elle yerleştirdiğiniz oturumları sabitleyin. **Otomatik planla** ile öneriyi inceleyin ve onaylayın. Yerleşmeyen dersleri ayrıca kontrol edin. CSV veya yazdırma menüsüyle çıktı alın.
 
-### Başlangıç salonları
+Her ders tek salona, sınav gerekirse birden fazla salona yerleşir. Kural denetimi bölüm, sınıf, şube, görevli, salon, kapasite, ara süresi ve günlük sınav sınırını kapsar. Şubesi boş bir ders aynı sınıftaki tüm şubeleri kapsar. Öğrencilerin bireysel ders kayıtları izlenmez. Öneri motoru sınırlı sürede farklı sıralamaları dener. Bir dersin yerleşmemesi mümkün olan tüm çözümlerin tükendiği anlamına gelmez.
 
-| Salon | Ders | Sınav |
+| Başlangıç salonu | Ders kapasitesi | Sınav kapasitesi |
 | --- | ---: | ---: |
 | E2-Z02 | 84 | 42 |
-| E2-Z03 | 56 | 28 |
-| E2-Z04 | 48 | 24 |
-| E2-Z05 | 56 | 28 |
-| E2-Z06 | 48 | 24 |
-| E2-Z08 | 48 | 24 |
+| E2-Z03 ve E2-Z05 | 56 | 28 |
+| E2-Z04, E2-Z06 ve E2-Z08 | 48 | 24 |
 
-### Planlama modeli
+## Yerel kayıtlar ve güncellemeler
 
-- Bir satır en fazla bir ders bloğu ve bir sınav üretir. Bir süre 0 girilirse o türde oturum oluşturulmaz. Aynı dersin bağımsız bloklarını ayrı satırlara girin.
-- Aynı salon, personel veya bölüm–sınıf–şube grubu, süreler ve gerekli aralıklar çakışıyorsa ikinci kez atanamaz. Boş şube bütün sınıfı kapsar. Sınavdaki görevliler dersin öğretim elemanları ile girilen gözetmenlerin birleşimidir. Yaygın akademik unvanlar ve harf büyüklüğü kişi eşleştirmesinde ayıklanır. Adları tutarlı girin ve aynı adlı farklı kişileri ayırt edin.
-- Ders tek salona yerleşir. Sınav birden fazla salona bölünebilir. Salon seçimi önce en az salon sayısını, sonra boş kapasiteyi azaltmayı hedefler. Öğrenci bazında yer dağıtımı ve salon başına gözetmen ataması yapılmaz.
-- Sınav tarihleri iki uç dâhil değerlendirilir. Her grubun günlük sınav sayısı sınırlıdır. Varsayılan olarak derslere sınav haftasında ara verilir. Dönem ayarından dersler devam ediyor seçilirse aynı hafta günündeki ders ve sınavlar birbirini de engeller.
-- Arama, sabit yerleşimleri tutarak kısıtlı dersleri önce dener. En çok 12 sıralama ve yaklaşık üç saniyelik arama bütçesi kullanır. Tam veya en iyi çözüm garantisi yoktur. Öneri mevcut plandan daha az oturum yerleştirirse mevcut plan korunur. Kayıttan önce tüm oturumlar aynı kurallarla tekrar denetlenir.
-- Bir çalışma tek bir haftalık ders programı ve bir tarihli sınav programı içerir. 500 ders, 50 salon, 500 kısıt, program başına 40 farklı başlangıç saati ve 93 güne kadar sınav aralığı desteklenir. Birden fazla gruba kayıtlı öğrenciler, ÇAP ve alttan alınan dersler bireysel olarak eşleştirilmez. Resmî tatiller elle girilir.
+Planlama, kural denetimi ve kayıt işlemleri Rust ile gerçekleştirilir. Windows penceresinin ve HTML arayüzünün dosyaları aynı çalıştırılabilir dosyaya gömülüdür. Rust hizmeti yalnızca bu bilgisayarda rastgele bir yerel bağlantı noktasını dinler ve her oturum için ayrı bir anahtar oluşturur. Pencere kapanınca hizmet sonlanır.
 
-## Veri ve yedekleme
+Kayıt klasörü `%LOCALAPPDATA%\SbfPlan` içindedir. `program.json` tüm programları, `onceki.json` bir önceki kaydı tutar. JSON yedeğini geri yükleme işlemi tüm programları etkiler. Kişisel verileri veya yedekleri herkese açık GitHub deposuna yüklemeyin.
 
-Windows kayıt yeri `%LOCALAPPDATA%\SbfPlan` klasörüdür. `program.json` güncel kayıt, `onceki.json` bir önceki kayıt ve `oturum.lockfile` aynı anda ikinci yazıcıyı engelleyen dosyadır. Şema sürümü 1'dir. Yedeklerin geçmiş sürümlerle uyumu yeni sürümlerde doğrulanmalıdır. Geçersiz kayıt diskte değiştirilmez. Gerekirse uygulamayı kapatın, mevcut kayıtları yedekleyin ve doğrulanmış bir yedeğin kopyasını `program.json` adıyla yerleştirin.
+**Güncelleme kontrolü** açılışta, uygulama açıkken dört saatte bir ve istek üzerine [kararlı sürümü](https://github.com/ebucolani24-hub/sbf-plan/releases/latest) denetler. Uygulama verileri aktarılmaz. Kullanıcı onayı sonrasında Windows paketi indirilir ve GitHub sürüm bilgisindeki SHA-256 özetiyle karşılaştırılır. Doğrulanmış paket içinden yalnızca uygulama dosyası alınır. Önceki kayıtların yedeği ve eski çalıştırılabilir dosyanın .bak kopyası saklanır. Güncellenen program başlatılamazsa eski dosyaya dönülmeye çalışılır. Windows paketleri kod imzalı değildir.
 
-Kayıtlar düz metindir. Gerçek öğrenci ve personel verilerini, çalışma dosyalarını veya ekran görüntülerini Git'e eklemeyin. Örnek kayıtların hiçbirinde kurumdan alınmış canlı ders listesi kullanılmaz. Uygulama yalnızca kullanıcı sürüm kontrolünü seçtiğinde GitHub'a istek yapar. Yerel oturum adresini paylaşmayın.
+## Geliştirme
 
-## Derleme ve test
-
-Windows x64, kararlı Rust 1.90 veya üzeri ve uyumlu bir Windows bağlayıcısı gerekir. GitHub derlemeleri Windows MSVC kullanır. Yerel Windows GNU hedefi de kullanılabilir. Test ve paketleme araçları için Node.js 22+ ve Python 3.10+ yeterlidir. Uygulamayı kullanacak bilgisayarlarda bu araçlar gerekmez.
+Windows x64, Rust stable (en az 1.90), Python 3.10+, Node.js 20+, .NET Framework 4.8 ve WebView2 Runtime gerekir. İlk derleme Microsoft WebView2 SDK paketini NuGet üzerinden indirir ve sabit SHA-256 özetini doğrular. Çevrimdışı derleme için WEBVIEW2_NUPKG değişkeni önceden indirilen SDK dosyasına ayarlanabilir. SBF_PYTHON Python yürütülebilir dosyasını seçer.
 
 ```powershell
 cargo fmt --all -- --check
 cargo test --locked
-cargo build --locked --release
+cargo build --release --locked
 node --test tests/ui.test.cjs tests/server.test.cjs
+python scripts/test-update.py
 python scripts/package.py
 ```
 
-Özel bir Cargo hedef klasörü kullanıyorsanız test öncesinde `SBF_BINARY` ortam değişkenini üretilen exe dosyasının yoluna ayarlayın. Paket ve SHA-256 özeti `dist` altında oluşur.
+`cargo run --locked -- --data-dir .local` ayrı test verileriyle çalışır. Bu kipte gerçek kurulum kapalıdır. `--no-open` yalnızca yerel hizmet testlerinde kullanılır. Özel derleme klasörlerinde SBF_BINARY değerini test edilecek dosyaya yönlendirin.
 
-Gerçek verilerden ayrı bir geliştirme oturumu aşağıdaki komutla açılır.
+## Yeni sürüm yayımlama
 
-```powershell
-cargo run --locked -- --data-dir .local --no-open
-```
-
-Konsoldaki yerel bağlantıyı açın. Kaynak dosyaları değiştirdikten sonra **Veri ve sürüm** bölümünden uygulamayı kapatıp yeniden derleyin. Arayüz için ayrıca bir paket yöneticisi gerekmez.
-
-## GitHub üzerinden sürüm dağıtımı
-
-Proje [ebucolani24-hub/sbf-plan](https://github.com/ebucolani24-hub/sbf-plan) özel deposunda tutulur. Sürüm paketlerine yalnızca depo erişimi bulunan hesaplar ulaşabilir.
-
-1. Depoyu klonlayın ve değişikliklerinizi önce bir geliştirme dalında doğrulayın.
-2. `Cargo.toml` paket sürümü, `Cargo.lock` ve değişiklik kayıtlarını güncel tutun. Ana dalda otomatik testlerin ve Windows paketlemesinin başarılı olduğunu doğrulayın.
-3. Sürüm hazır olduğunda paket sürümüyle aynı etiketi gönderin. İlk sürüm için komutlar aşağıdadır.
+1. Cargo.toml içindeki sürüm numarasını artırın, Cargo.lock dosyasını güncelleyin ve CHANGELOG.md başına yeni sürüm notlarını ekleyin.
+2. Değişiklikleri ana dala gönderin ve Windows testlerinin geçtiğini doğrulayın.
+3. Aynı sürümü yeni bir etiketle gönderin. Örneğin bir sonraki düzeltme sürümünde aşağıdaki komutlar kullanılabilir.
 
 ```powershell
-git push -u origin main
-git tag -a v0.1.0 -m "SBF Plan 0.1.0"
-git push origin v0.1.0
+git tag -a v0.2.1 -m "EBYU 0.2.1"
+git push origin v0.2.1
 ```
 
-[Windows iş akışı](.github/workflows/windows.yml) birleştirme isteklerinde ve ana dalda derleme ile testleri çalıştırır. Yalnızca eşleşen bir sürüm etiketi gönderildiğinde GitHub Releases üzerinde ZIP ve SHA-256 dosyası yayımlar. GitHub Actions'ın yayın adımına depo içeriği yazma izni gerekir. Üretilmiş bir etiketi tekrar kullanmak yerine her dağıtımda sürümü artırın.
-
-GitHub Actions derlemesinde `SBF_REPOSITORY` otomatik olarak `kullanıcı/depo` değerini alır. İlk yerel pakette kullanıcı bu alanı **Veri ve sürüm → Güncellemeleri denetle** üzerinden girebilir. Kararlı sürümler numara ile karşılaştırılır. Özel depolarda kullanıcı, yetkili tarayıcı oturumunda sürüm sayfasına gider. Uygulama belirteç istemez. İndirme ve kurulum kullanıcının denetimindedir. Windows paketleri bu sürümde kod imzalı değildir.
-
-### Kaynak düzeni
-
-| Dizin veya dosya | İçerik |
-| --- | --- |
-| `src/model.rs` | Veri şeması ve alan denetimleri |
-| `src/planner.rs` | Yerleşim, çakışma, kapasite ve öneri motoru |
-| `src/storage.rs` | Kayıt sürümü, dosya kilidi ve yedekleme |
-| `src/main.rs`, `src/platform.rs` | Yerel sunucu, tarayıcı başlatma ve Windows desteği |
-| `src/sample.rs` | Düzenlenebilir ilk ayarlar ve örnek çalışma |
-| `ui/` | Gömülü Türkçe arayüz ve dosya işlemleri |
-| `tests/` | Planlama, arayüz yardımcıları ve çalıştırılabilir dosya testleri |
-| `scripts/package.py` | Windows paketi, bağımlılık lisansları ve SHA-256 |
+[Windows iş akışı](.github/workflows/windows.yml) testleri yürütür, ZIP ve SHA-256 dosyalarını üretir. Etiket ve paket sürümü eşleştiğinde GitHub Releases üzerinde yayımlar. Son aşamada masaüstü güncelleyicisinin kendi kodu yayımlanan paketi tekrar indirir ve doğrular. Üretilmiş etiketleri yeni dağıtımlar için tekrar kullanmayın.

@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const departments = ['Spor Yöneticiliği','Antrenörlük Eğitimi','Beden Eğitimi ve Spor'];
 const days = ['','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
 const shortDept = ['SY','AE','BES'];
-const names = {lesson:'Ders programı',exam:'Sınav programı',courses:'Dersler',rooms:'Salonlar',rules:'Takvim ve kurallar',data:'Veri ve sürüm'};
+const names = {lesson:'Ders programı',exam:'Sınav programı',courses:'Dersler',rooms:'Salonlar',rules:'Takvim ve kurallar',data:'Veri ve yedekleme',programs:'Programlar ve sınıflar',defaults:'Varsayılan ders programı',catalog:'Ders bilgi paketi',updates:'Güncelleme kontrolü'};
 const icons = {
   calendar:'M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 9h18M8 2v4m8-4v4M7 13h2m3 0h2m3 0h.1M7 17h2m3 0h2',
   exam:'M9 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 14l3 3 5-6',
@@ -68,7 +68,7 @@ const staffNames=()=>[...new Set(doc.courses.flatMap(c=>[...c.teacher.split(';')
 const tag=c=>`<span class="d${c.department} tag">${shortDept[c.department]} · ${esc(group(c))}</span>`;
 const table=(cols,rows)=>`<div class="table-scroll"><table class="list"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
 const dialog=$('#dialog');
-let doc,rev,version,repo,backup,toastTimeout,submitter;
+let doc,rev,version,backup,toastTimeout,submitter;
 let page='lesson',mode='lesson',view='week',offset=0,issues=[];
 let filters={dept:'',year:'',room:'',staff:'',search:''};
 const token=location.hash.slice(1);
@@ -77,7 +77,7 @@ async function api(route, payload){
   if(payload){init.method='POST';init.headers['Content-Type']='application/json';init.body=JSON.stringify({...payload,revision:rev});}
   let response;
   try{response=await fetch('/api/'+route,init);}
-  catch{throw Error('Uygulamaya erişilemiyor. SBF Plan dosyasını yeniden açın.');}
+  catch{throw Error('Uygulamaya erişilemiyor. Program dosyasını yeniden açın.');}
   if(response.status===403)throw Error('Oturum geçersiz. Uygulamayı yeniden açın.');
   const data=await response.json();
   if(!response.ok)throw Error(data.error||'İşlem tamamlanamadı.');

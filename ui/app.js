@@ -1,6 +1,6 @@
 function navigate(id){
   $('#nav').classList.remove('open');
-  page=id;resetFilters();
+  page=id;resetFilters();resetBook();
   if(id==='lesson'||id==='exam'){
     if(mode!==id)issues=[];
     mode=id;view=id==='exam'?'list':'week';
@@ -8,8 +8,8 @@ function navigate(id){
   render();window.scrollTo(0,0);
 }
 function help(){
-  modal('SBF Plan kullanım kılavuzu',`<h3>1. Çalışmanızı hazırlayın</h3>
-  <p>Örnek veriler düğmesinden yeni çalışma oluşturun. Salonların ders ve sınav kapasitelerini kontrol edin. Dersleri tek tek ekleyin veya Dersler bölümündeki CSV şablonunu kullanın.</p>
+  modal('Kullanım kılavuzu',`<h3>1. Çalışmanızı hazırlayın</h3>
+  <p>Programlar ve sınıflar menüsünden bir program açın. Bilgi paketinden istediğiniz dersleri seçin. Güz ve bahar dersleri varsayılan listelerde saklanır. Salonların ders ve sınav kapasitelerini kontrol edin. Dersleri tek tek ekleyin veya Dersler bölümündeki CSV şablonunu kullanın.</p>
   <h3>2. Grupları ve görevleri tanımlayın</h3>
   <p>Bir kayıt, bir haftalık ders bloğu ve bir sınav tanımlar. İkinci bir ders bloğu için dersi çoğaltıp sınav süresini sıfırlayın. Şubesi boş kayıtlar aynı bölüm ve sınıftaki tüm şubeleri kapsar. Bir kişiyi her yerde aynı adla yazın.</p>
   <h3>3. Takvimi ayarlayın</h3>
@@ -36,7 +36,7 @@ const actions={
   'plan-csv':()=>{if(!filteredEntries().length)throw Error('Dışa aktarılacak kayıt yok.');csv((doc.demo?'Ornek-':'')+(mode==='exam'?'Sinav':'Ders')+'-Programi',dataRows());},
   'courses-csv':()=>csv('Dersler',[columns,...doc.courses.map(courseRow)]),
   'import-csv':startImport,template:()=>csv('Ders-Sablonu',[columns]),'select-csv':()=>chooseFile(true),
-  restore:()=>chooseFile(false),new:newWork,example:async()=>replaceWork(await api('example'),'Örnek çalışmayı aç'),
+  restore:()=>chooseFile(false),...workspaceActions,...catalogActions,...updateActions,
   undo:async()=>replaceWork(await api('previous'),'Önceki kayda dön')
 };
 let busy=false,heartbeat;
@@ -46,35 +46,12 @@ function compareRelease(remote,local){
   if(!a||!b)throw Error('Sürüm etiketi okunamadı.');
   return a[0]-b[0]||a[1]-b[1]||a[2]-b[2];
 }
-function updateForm(){
-  const owner=repo||'';
-  modal('GitHub sürüm denetimi',`<p>Kurulu sürüm <b>v${esc(version)}</b>. Yalnızca depo adıyla GitHub’a istek yapılır. Program kayıtları gönderilmez.</p>
-    ${field('GitHub deposu',input('repository',owner,'text',owner?'readonly':'required placeholder="kullanici/depo"'))}
-    <p>Yalnızca güvendiğiniz depodan güncelleme alın. Özel depolarda sürüm sayfasını oturum açarak kontrol edebilirsiniz.</p><div id="release"></div>`,'Denetle',async f=>{
-    const slug=dataText(f,'repository');
-    if(!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(slug))throw Error('Depo adını kullanıcı/depo biçiminde girin.');
-    const box=$('#release'),link=`<a class="button" href="https://github.com/${slug}/releases/latest" rel="noopener noreferrer" target="_blank">GitHub sürüm sayfasını aç</a>`;
-    $('#error').hidden=true;
-    box.innerHTML='<p>Denetleniyor…</p>';
-    let data;
-    try{
-      const res=await fetch('https://api.github.com/repos/'+slug+'/releases/latest',{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(12000)});
-      if(!res.ok)throw Error();
-      data=await res.json();
-    }catch{
-      box.innerHTML=`<div class="stack"><p>Sürüm bilgisi alınamadı. Bağlantıyı, depo adını ve yayımlanmış sürümleri kontrol edin.</p>${link}</div>`;
-      return;
-    }
-    const newer=compareRelease(data.tag_name,version)>0;
-    box.innerHTML=`<div class="stack"><div class="notice">${newer?'Yeni sürüm var':'Daha yeni kararlı sürüm bulunamadı'} · ${esc(data.tag_name)}</div>${link}
-      <p>Güncellemeden önce yedek alın. Uygulamayı kapatıp yeni Windows paketini ayrı klasöre çıkartın ve yeni sürümü açın.</p></div>`;
-  });
-}
+function updateForm(){navigate('updates');}
 function shutdown(){
-  confirmAction('Uygulamayı kapat','<p>Bu bilgisayardaki tüm SBF Plan sekmelerinin bağlantısı kesilecek. Kaydedilmiş veriler korunur.</p>','Kapat',async()=>{
+  confirmAction('Uygulamayı kapat','<p>Uygulama kapanacak. Kaydedilmiş veriler korunur.</p>','Kapat',async()=>{
     await api('stop',{});clearInterval(heartbeat);dialog.close();
     $('#header').innerHTML='';$('#nav').innerHTML='';
-    $('#main').innerHTML=empty('Uygulama kapatıldı','Bu sekmeyi kapatabilirsiniz. Yeniden başlatmak için program dosyasını açın.');
+    $('#main').innerHTML=empty('Uygulama kapatıldı','Yeniden başlatmak için program dosyasını açın.');
   });
 }
 async function execute(fn,el){
@@ -102,7 +79,10 @@ dialog.addEventListener('submit',event=>{
 async function start(){
   try{
     const state=await api('state');
-    doc=state.doc;rev=state.revision;version=state.version;repo=state.repo;backup=state.backup;
+    doc=state.doc;rev=state.revision;version=state.version;backup=state.backup;
+    curriculum=await api('catalog');resetBook();
+    if(!doc.courses.length)page='programs';
+    startUpdates();
     render();
     heartbeat=setInterval(()=>api('ping').catch(()=>toast('Oturum sona erdi. Uygulamayı yeniden açın.')),45000);
   }catch(e){$('#main').innerHTML=`<div class="warning">${esc(e.message)}</div>`;}

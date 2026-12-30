@@ -53,7 +53,71 @@ struct Day {
     bans: Vec<Ban>,
     busy: Vec<Busy>,
 }
+// A group of linked lessons shares one weekday regardless of insertion order.
+// Differences are symmetric, including links against any member of the group.
+#[derive(Default)]
+struct DayRules {
+    group: HashMap<Id, Id>,
+    blocked: HashMap<Id, HashSet<u8>>,
+    different: HashMap<Id, HashSet<Id>>,
+    assigned: HashMap<Id, usize>,
+}
+impl DayRules {
+    fn new(courses: &[Course]) -> Self {
+        let mut rules = Self::default();
+        for c in courses {
+            rules.group.insert(c.id, c.id);
+        }
+        for c in courses {
+            if let Some(other) = c.rules.linked
+                && c.rules.relation == Relation::Same
+            {
+                let (a, b) = (rules.group[&c.id], rules.group[&other]);
+                for x in rules.group.values_mut() {
+                    if *x == b {
+                        *x = a;
+                    }
+                }
+            }
+        }
+        for c in courses {
+            let a = rules.group[&c.id];
+            if c.lesson > 0 {
+                rules
+                    .blocked
+                    .entry(a)
+                    .or_default()
+                    .extend(c.rules.blocked.iter().copied());
+            }
+            if let Some(other) = c.rules.linked
+                && c.rules.relation == Relation::Different
+            {
+                let b = rules.group[&other];
+                rules.different.entry(a).or_default().insert(b);
+                rules.different.entry(b).or_default().insert(a);
+            }
+        }
+        rules
+    }
+    fn check(&self, id: Id, index: usize, day: u8) -> Fit<()> {
+        let g = self.group[&id];
+        if self.blocked.get(&g).is_some_and(|s| s.contains(&day)) {
+            return Err(Failure::Excluded);
+        }
+        if self.assigned.get(&g).is_some_and(|i| *i != index) {
+            return Err(Failure::Same);
+        }
+        if self.different.get(&g).is_some_and(|set| {
+            set.iter()
+                .any(|x| *x == g || self.assigned.get(x) == Some(&index))
+        }) {
+            return Err(Failure::Different);
+        }
+        Ok(())
+    }
+}
 struct Engine<'a> {
+    rules: DayRules,
     mode: Mode,
     cal: &'a Calendar,
     other_gap: u16,
@@ -65,6 +129,10 @@ struct Engine<'a> {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Failure {
+    Excluded,
+    Same,
+    Different,
+    Incomplete,
     Hours,
     Closed,
     StaffClosed,
@@ -81,6 +149,12 @@ enum Failure {
 impl Failure {
     fn reason(self) -> &'static str {
         match self {
+            Self::Excluded => "Bu gün ders veya aynı gün yapılacak bağlantılı ders için kapalı.",
+            Self::Same => "Bağlantılı dersler aynı gün yapılmalı.",
+            Self::Different => "Bağlantılı dersler farklı günlerde yapılmalı.",
+            Self::Incomplete => {
+                "Öğretim elemanını ve öğrenci mevcudunu Dersler ekranından tamamlayın."
+            }
             Self::Hours => {
                 "Saat uygun değil, oturum ara saatiyle kesişiyor veya gün bitimini aşıyor."
             }
@@ -175,6 +249,7 @@ impl<'a> Engine<'a> {
         }
         Self {
             mode,
+            rules: DayRules::new(&doc.courses),
             cal: doc.calendar(mode),
             other_gap: doc.calendar(mode.other()).gap,
             limit: doc.daily_limit as usize,
@@ -185,11 +260,15 @@ impl<'a> Engine<'a> {
         }
     }
     fn reset(&mut self) {
+        self.rules.assigned.clear();
         for d in &mut self.days {
             d.busy.retain(|b| b.cross);
         }
     }
     fn place(&mut self, idx: usize, e: &Entry) {
+        if self.mode == Mode::Lesson {
+            self.rules.assigned.insert(self.rules.group[&e.course], idx);
+        }
         self.days[idx].busy.push(Busy {
             id: e.course,
             start: e.start,
@@ -213,6 +292,13 @@ impl<'a> Engine<'a> {
     }
     fn check(&self, index: usize, j: &Job, start: u16, requested: Option<&[Id]>) -> Fit<Choice> {
         let day = &self.days[index];
+        if !j.course.ready() {
+            return Err(Failure::Incomplete);
+        }
+        if self.mode == Mode::Lesson {
+            self.rules
+                .check(j.course.id, index, day.key.as_bytes()[0] - b'0')?;
+        }
         let end = start + j.length;
         if !self.cal.fits(start, end) {
             return Err(Failure::Hours);
@@ -320,6 +406,9 @@ impl<'a> Engine<'a> {
     }
     fn find(&self, id: Id, pass: usize) -> Result<(usize, Entry), String> {
         let j = &self.jobs[&id];
+        if !j.course.ready() {
+            return Err(Failure::Incomplete.reason().into());
+        }
         let mut best = None;
         let mut low = u64::MAX;
         let mut reasons: Vec<(Failure, u32)> = vec![];
@@ -489,7 +578,15 @@ pub fn solve(doc: &mut Document, mode: Mode) -> Check<Vec<Issue>> {
                 .count();
             (
                 c.id,
-                usize::from(j.length) * 2 + usize::from(c.size) * 3 + rivals * 4 + bans * 15,
+                usize::from(j.length) * 2
+                    + usize::from(c.size) * 3
+                    + rivals * 4
+                    + bans * 15
+                    + if mode == Mode::Lesson {
+                        c.rules.blocked.len() * 400 + usize::from(c.rules.linked.is_some()) * 200
+                    } else {
+                        0
+                    },
             )
         })
         .collect();

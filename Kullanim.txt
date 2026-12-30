@@ -1,0 +1,110 @@
+SBF PLAN   |   Spor Bilimleri Fakültesi
+Ders ve sınav programı hazırlama kılavuzu
+
+BAŞLANGIÇ
+
+1. ZIP dosyasının tamamını bir klasöre çıkarın. SBF-Plan.exe dosyasını açın.
+   Windows 10 veya 11 (64 bit) ve güncel bir tarayıcı yeterlidir.
+   Program kendi bilgisayarınızda çalışır. Her açılışta adres değişebilir.
+   Geri dönmek için program dosyasına tekrar çift tıklayabilirsiniz.
+
+2. İlk açılışta örnek bir haftalık program ve sınav takvimi görürsünüz.
+   Ders adları, kişiler, öğrenci sayıları ve tarihler deneme amaçlıdır.
+   Üstteki Örnek veriler düğmesinden yeni çalışma başlatın.
+   Kendi verilerinizi örnek listeye karıştırmayın.
+
+3. Salonlar bölümünde kapasiteleri kontrol edin.
+
+   Salon      Ders    Sınav
+   E2-Z02       84      42
+   E2-Z03       56      28
+   E2-Z04       48      24
+   E2-Z05       56      28
+   E2-Z06       48      24
+   E2-Z08       48      24
+
+   Bunlar düzenlenebilir başlangıç değerleridir. Yeni salon ekleyebilirsiniz.
+   Sınav kapasitesi 0 olan salon yalnız ders için kullanılır.
+
+DERSLERİ GİRME
+
+4. Dersler bölümünden Ders ekle düğmesini kullanın. Toplu giriş için paketteki
+   Ders-Sablonu.csv dosyasını Excel'de doldurup CSV UTF-8 biçiminde kaydedin.
+   Dersler bölümünde CSV içe aktar düğmesini seçin. Başlıkları değiştirmeyin.
+
+   Bölüm alanı şu kısaltmaları veya bölümün tam adını kabul eder.
+
+   SY    Spor Yöneticiliği
+   AE    Antrenörlük Eğitimi
+   BES   Beden Eğitimi ve Spor
+
+   Sınıf alanına 1, 2, 3 veya 4 yazın. Ortak sınıf dersinde şubeyi boş bırakın.
+   Farklı şubeler ayrı öğrenci gruplarıdır. Şube adlarını tutarlı yazın.
+   Aynı kişinin adını bütün kayıtlarda aynı şekilde girin. Yaygın akademik
+   unvanlar denetimde ayıklanır. Birden çok adı noktalı virgülle
+   ayırın. Sınavda dersin hocası ve yazılan gözetmenlerin tamamı meşgul sayılır.
+
+   Ders dk ve Sınav dk alanlarına oturum süresini dakika olarak girin.
+   Bir kayıt bir haftalık ders bloğu ve bir sınav oluşturur. Bir derse iki
+   haftalık blok gerekiyorsa dersi çoğaltın. İkinci satırda Sınav dk alanını
+   0 yapın. Sadece sınava girecek bir kayıt için Ders dk alanını 0 yapın.
+   Gerçek çalışmadaki CSV aktarımı satır ekler. Aynı listeyi tekrar almayın.
+
+PROGRAM OLUŞTURMA
+
+5. Üstte dönem adına tıklayın. Dönemi, sınavın adını, başlangıç ve bitiş
+   günlerini ve aynı grup için bir günde yapılabilecek en fazla sınavı girin.
+   Her iki tarih de aralığa dâhildir.
+
+   Varsayılan olarak sınav günlerinde haftalık derslere ara verilir.
+   Dersler devam ediyorsa ilgili kutucuğu işaretleyin. Uygulama haftanın
+   ilgili günündeki dersleri de salon, grup ve personel açısından denetler.
+
+6. Takvim ve kurallar bölümünden günleri, başlangıç saatlerini, ara süresini
+   ve gün bitimini belirleyin. Resmî tatiller otomatik eklenmez. Kısıt ekle
+   ile kapalı gün, salon veya personel için uygun olmayan saat tanımlayın.
+   Ders ve sınav kısıtlarını ilgili programda ayrı ayrı tanımlayın.
+
+7. Ders programı veya Sınav programı ekranını açın. Saati kesin olan dersleri
+   Kayıtları gör üzerinden elle yerleştirip sabitleyin. Otomatik planla
+   düğmesine basın. Öneriyi kontrol edin ve Planı uygula düğmesini seçin.
+   Filtre seçseniz de planlama üç bölümün tamamını dikkate alır.
+   Kartlara veya liste satırındaki kalem simgesine tıklayarak saati ve salonu
+   değiştirebilir, sabitlemeyi kaldırabilir veya oturumu takvimden çıkarabilirsiniz.
+
+8. Yerleşmeyen dersleri kontrol edin. Çakışma yok ifadesi yalnız yerleşen
+   oturumları kapsar. Arama süresi sınırlıdır. Yer bulunamadığında kısıtları
+   gözden geçirin veya bazı oturumları elle yerleştirip yeniden deneyin.
+
+   Ders tek salona, sınav birden çok salona yerleşebilir. Öğrencilerin ve
+   gözetmenlerin salonlara tek tek dağıtımı bu sürümde yapılmaz. Alttan ders
+   veya ÇAP nedeniyle birden çok gruba giren öğrencileri ayrıca kontrol edin.
+
+ÇIKTI VE YEDEKLEME
+
+9. İstediğiniz bölüm, sınıf, salon veya öğretim elemanı filtresini seçin.
+   Dışa aktar menüsünden CSV indirebilir veya yazdırma penceresinden
+   PDF olarak kaydedebilirsiniz. Çıktı, filtreye uyan tüm haftaları içerir.
+
+10. Veri ve sürüm bölümünden JSON yedeği indirin. Çalışma alanında aynı anda
+    bir ders ve bir sınav programı bulunur. Vize, final ve bütünlemeyi ayrı
+    saklamak için sınav adını ve tarihleri değiştirmeden önce yedek alın.
+    Program son kaydın bir önceki hâlini de saklar.
+
+    Kayıt klasörünü Windows Gezgini'nde açmak için %LOCALAPPDATA%\SbfPlan yazın.
+    program.json güncel kayıt, onceki.json ise tek adımlık geri dönüş dosyasıdır.
+    Dosyalar yerel kullanıcı hesabında düz metin olarak saklanır.
+    Kişi adlarını içeren yedekleri ve programları herkese açık depoya yüklemeyin.
+
+GÜNCELLEME
+
+11. Veri ve sürüm bölümünde Güncellemeleri denetle düğmesini kullanın.
+    İlk yerel pakette kendi GitHub depo adınızı kullanıcı/depo biçiminde girin.
+    GitHub üzerinden derlenen sürümlerde bu bilgi hazır gelir. Sürüm kontrolü
+    internet bağlantısı gerektirir. Özel depo için GitHub'da oturum açıp
+    sürümler sayfasına bakın.
+
+    Önce yedek alın. Veri ve sürüm bölümündeki Uygulamayı kapat düğmesini
+    kullanın. Yeni ZIP paketini ayrı bir klasöre çıkarıp SBF-Plan.exe dosyasını
+    açın. Eski programı ve yedeği doğrulama tamamlanana kadar saklayın.
+    Yalnız sekmeyi kapatırsanız yerel işlem beş dakika içinde sona erer.

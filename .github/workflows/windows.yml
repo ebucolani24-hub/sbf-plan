@@ -1,0 +1,71 @@
+name: SBF Plan Windows
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      SBF_REPOSITORY: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Rust araçlarını hazırla
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt
+          rustup default stable
+      - name: Derle ve doğrula
+        shell: pwsh
+        run: |
+          cargo fmt --all -- --check
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cargo build --release --locked
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node --test tests/ui.test.cjs tests/server.test.cjs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python scripts/package.py
+      - name: Windows paketini sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbf-plan-windows
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sbf-plan-windows
+          path: dist
+      - name: GitHub sürümünü yayımla
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') { throw "Beklenmeyen sürüm etiketi" }
+          $zip = Get-Item -LiteralPath "dist/SBF-Plan-$($tag.Substring(1))-Windows-x64.zip"
+          $check = Get-Item -LiteralPath "$($zip.FullName).sha256"
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip.FullName).Hash
+          if ($hash -ne (Get-Content -LiteralPath $check.FullName).Split(' ')[0]) { throw "ZIP özeti eşleşmiyor" }
+          gh release create $tag $zip.FullName $check.FullName --verify-tag --title "SBF Plan $tag" --generate-notes
